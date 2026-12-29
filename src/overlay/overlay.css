@@ -57,19 +57,42 @@
 @keyframes nc-fade-in { from { opacity: 0; } }
 @keyframes nc-fade-out { to { opacity: 0; } }
 
-/* The pill drops from the top edge, the way a macOS HUD arrives. translateX is
-   repeated in every frame because it is how the pill is centred. */
+/* The pill drops from the top edge with squash-and-stretch spring settle.
+   translateX is repeated in every frame because it is how the pill is centred,
+   and scaleX stays <= 1 so narrow viewports never clip horizontally. */
 @keyframes nc-drop-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.96); }
+  0%   { opacity: 0; transform: translateX(-50%) translateY(-14px) scale(0.95, 1.08); }
+  52%  { opacity: 1; transform: translateX(-50%) translateY(2px) scale(1, 0.96); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1, 1); }
 }
 
-/* The rail rises from the frame it belongs to. */
+/* The rail rises from the frame with matching squash-and-stretch motion. */
 @keyframes nc-rise-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  0%   { opacity: 0; transform: translateY(10px) scale(0.95, 1.08); }
+  55%  { opacity: 1; transform: translateY(-2px) scale(1, 0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
 }
 
 @keyframes nc-pop-in {
-  from { transform: scale(0); }
+  0%   { transform: scale(0); }
+  58%  { transform: scale(1.12, 0.9); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes nc-squash-pop {
+  0%   { transform: scale(0.86, 1.14); }
+  45%  { transform: scale(1.08, 0.92); }
+  75%  { transform: scale(0.98, 1.02); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes nc-text-morph {
+  0%   { opacity: 0; transform: translateY(4px) scale(0.97); filter: blur(2.5px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+@keyframes nc-spin {
+  to { transform: rotate(360deg); }
 }
 
 /* Leaving is quick and flat: the user has what they came for. */
@@ -129,14 +152,18 @@
   background: var(--nc-handle-fill);
   border: 2px solid var(--nc-handle-border);
   border-radius: 50%;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42), inset 0 0 0 0.5px rgba(255, 255, 255, 0.8);
   pointer-events: auto;
   /* Constant screen size: handles are chrome, not content, and must stay
      hittable regardless of devicePixelRatio. */
-  transition: transform var(--nc-duration-fast) var(--nc-ease-out);
+  transition: transform var(--nc-duration-fast) var(--nc-ease-spring),
+              box-shadow var(--nc-duration-fast) var(--nc-ease);
 }
 
-.nc-handle:hover { transform: scale(1.25); }
+.nc-handle:hover {
+  transform: scale(1.3, 1.22);
+  box-shadow: 0 0 0 3px rgba(255, 145, 231, 0.28), 0 2px 6px rgba(0, 0, 0, 0.48);
+}
 
 /* Handles are for adjusting a frame, not drawing one: they stay out of the way
    during the first drag and pop in once there is something to adjust. The pop
@@ -211,6 +238,33 @@
 .nc-pill.is-receded { opacity: 0.3; }
 .nc-pill.is-receded:hover,
 .nc-pill.is-receded:focus-within { opacity: 1; }
+.nc-pill.is-pinned {
+  position: fixed;
+  top: var(--nc-space-6) !important;
+  left: 50%;
+  z-index: var(--nc-z-toast);
+}
+
+.nc-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nc-space-1);
+}
+.nc-zoom-readout {
+  min-width: 48px;
+  padding: 0 var(--nc-space-3);
+  justify-content: center;
+  font-size: var(--nc-text-sm);
+  font-weight: var(--nc-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.nc-zoom-readout.is-morphing {
+  animation: nc-text-morph var(--nc-duration-normal) var(--nc-ease) both;
+}
+.nc-zoom-fit {
+  padding: 0 var(--nc-space-4);
+  font-size: var(--nc-text-sm);
+}
 
 .nc-hint {
   display: inline-flex;
@@ -221,35 +275,38 @@
   font-size: var(--nc-text-base);
   white-space: nowrap;
 }
+.nc-hint.is-morphing {
+  animation: nc-text-morph var(--nc-duration-normal) var(--nc-ease) both;
+}
 
-/* A finished copy or save says so with a tick that draws itself in -- the
-   one moment in the whole flow that is allowed to celebrate. */
+/* Ring-to-check morph: busy spins a crisp ring, success pops it into a pink
+   disc with a plum checkmark. */
 .nc-hint[data-tone='success'] { color: var(--nc-text); font-weight: var(--nc-weight-medium); }
 .nc-hint[data-tone='success']::before {
+  content: '';
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  animation: nc-squash-pop var(--nc-duration-enter) var(--nc-ease-spring) both;
+  /* A plum tick on a solid brand-pink disc, matching the Copy button. */
+  background-color: var(--nc-accent);
+  box-shadow: 0 0 10px rgba(255, 145, 231, 0.35);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.4 8.3l2.3 2.3 4.9-5.1' fill='none' stroke='%232a0f26' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.nc-hint[data-tone='error'] { color: #ffb4ae; font-weight: var(--nc-weight-medium); }
+
+/* Clean spinning ring while copying or saving, before morphing to the check. */
+.nc-hint[data-tone='busy']::before {
   content: '';
   flex: none;
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  animation: nc-pop-in var(--nc-duration-enter) var(--nc-ease-spring) both;
-  /* A plum tick on a solid brand-pink disc, matching the Copy button. */
-  background-color: var(--nc-accent);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 8.4l2.2 2.2 4.6-4.9' fill='none' stroke='%232a0f26' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-.nc-hint[data-tone='error'] { color: #ffb4ae; font-weight: var(--nc-weight-medium); }
-
-/* Working on it: the NeraOS boot bar, pink and lavender stripes marching.
-   Only ever up for the moment a copy or save takes. */
-@keyframes nc-march { to { background-position: 16px 0; } }
-.nc-hint[data-tone='busy']::before {
-  content: '';
-  flex: none;
-  width: 26px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--nc-stripes);
-  animation: nc-march 480ms linear infinite;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-top-color: var(--nc-accent-bright);
+  animation: nc-spin 760ms linear infinite;
 }
 
 /* --- the family mark ------------------------------------------------------- */
@@ -321,8 +378,8 @@
 }
 
 .nc-btn:hover { background: var(--nc-surface-raised); }
-/* Pressing in, not colouring in: the control gives under the finger. */
-.nc-btn:active { background: var(--nc-surface-sunken); transform: scale(0.96); }
+/* Tactile squash-and-stretch press feedback. */
+.nc-btn:active { background: var(--nc-surface-sunken); transform: scale(1.06, 0.91); }
 
 /* Colour only. `opacity` is the reflexive way to grey a control and it would
    drag --nc-text-disabled back under the 4.5:1 floor it was chosen to clear,
@@ -356,17 +413,55 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), var(--nc-shadow-focus);
 }
 
+.nc-btn--soft {
+  background: rgba(195, 166, 240, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(195, 166, 240, 0.28);
+  color: var(--nc-text);
+}
+.nc-btn--soft:hover {
+  background: rgba(195, 166, 240, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(195, 166, 240, 0.45);
+}
+
 .nc-btn--icon {
   padding: 0 var(--nc-space-4);
   color: var(--nc-text-muted);
 }
 .nc-btn--icon:hover { color: var(--nc-text); }
 
+/* Back / Forward frame history controls inside the pill. */
+.nc-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nc-space-1);
+}
+.nc-nav[hidden] { display: none; }
+.nc-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--nc-radius-pill);
+  background: transparent;
+  color: var(--nc-text-muted);
+  cursor: pointer;
+  transition: background var(--nc-duration-fast) var(--nc-ease),
+              color var(--nc-duration-fast) var(--nc-ease),
+              transform var(--nc-duration-fast) var(--nc-ease-spring);
+}
+.nc-nav-btn:hover:not(:disabled) { background: var(--nc-surface-raised); color: var(--nc-text); }
+.nc-nav-btn:active:not(:disabled) { transform: scale(1.08, 0.9); }
+.nc-nav-btn:disabled { color: var(--nc-text-faint); cursor: default; }
+.nc-nav-btn:focus-visible { outline: none; box-shadow: var(--nc-shadow-focus); }
+
 /* Every icon in the overlay is an inline SVG path set drawn with currentColor.
-   This must cover .nc-tool as well as .nc-btn -- without `fill: none` the paths
-   fill solid black and the rail becomes a row of blobs. */
+   This must cover .nc-tool and .nc-nav-btn as well as .nc-btn. */
 .nc-btn svg,
-.nc-tool svg {
+.nc-tool svg,
+.nc-nav-btn svg {
   width: 16px;
   height: 16px;
   flex: none;
@@ -485,6 +580,15 @@
 .nc-rail.is-overlaid { opacity: 0.35; }
 .nc-rail.is-overlaid:hover,
 .nc-rail.is-overlaid:focus-within { opacity: 1; }
+.nc-rail.is-pinned {
+  position: fixed;
+  top: auto !important;
+  bottom: var(--nc-space-6);
+  left: 50% !important;
+  transform: translateX(-50%);
+  opacity: 1;
+  z-index: var(--nc-z-toast);
+}
 
 .nc-group {
   position: relative;
@@ -529,7 +633,7 @@
 
 .nc-tool svg { width: 18px; height: 18px; }  /* overrides the shared 16px */
 .nc-tool:hover:not(:disabled) { background: var(--nc-surface-raised); color: var(--nc-text); }
-.nc-tool:active:not(:disabled) { transform: scale(0.9); }
+.nc-tool:active:not(:disabled) { transform: scale(1.1, 0.88); }
 .nc-tool:focus-visible { outline: none; box-shadow: var(--nc-shadow-focus); }
 .nc-tool:disabled { color: var(--nc-text-faint); cursor: default; }
 
@@ -538,7 +642,8 @@
 .nc-tool.is-active:hover {
   background: var(--nc-accent-well);
   color: var(--nc-accent-bright);
-  box-shadow: inset 0 0 0 1px rgba(255, 145, 231, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 145, 231, 0.45), 0 0 12px rgba(255, 145, 231, 0.16);
+  animation: nc-squash-pop 300ms var(--nc-ease-spring);
 }
 
 /* --- ink swatches ---------------------------------------------------------- */
@@ -556,12 +661,13 @@
               box-shadow var(--nc-duration-fast) var(--nc-ease);
 }
 
-.nc-swatch:hover { transform: scale(1.15); }
-.nc-swatch:active { transform: scale(0.92); }
+.nc-swatch:hover { transform: scale(1.18, 1.12); }
+.nc-swatch:active { transform: scale(1.1, 0.88); }
 .nc-swatch:focus-visible { outline: none; box-shadow: var(--nc-shadow-focus); }
 .nc-swatch.is-active {
   transform: scale(1.05);
   box-shadow: 0 0 0 2px var(--nc-surface), 0 0 0 4px var(--nc-accent-bright);
+  animation: nc-squash-pop 280ms var(--nc-ease-spring);
 }
 
 .nc-swatch[data-ink='red'] { background: var(--nc-ink-red); }
@@ -615,6 +721,7 @@
      whose icon is already its whole identity; these two would become a pink
      pill and a downward arrow. */
   .nc-group--done .nc-btn__label { display: inline; }
+  .nc-nav-btn:disabled { display: none; }
   .nc-btn { padding: 0 var(--nc-space-4); }
   /* The rail carries far more controls than the pill; below this width it has
      to be allowed to wrap onto a second row rather than overflow. */
@@ -659,6 +766,7 @@
 
   /* Same reason: the focus ring is a box-shadow everywhere else. */
   .nc-btn:focus-visible,
+  .nc-nav-btn:focus-visible,
   .nc-tool:focus-visible,
   .nc-swatch:focus-visible,
   .nc-weight:focus-visible {
@@ -677,12 +785,16 @@
   .nc-pill,
   .nc-rail,
   .nc-root[data-mode='adjusting'] .nc-handle,
+  .nc-hint.is-morphing,
   .nc-hint[data-tone='success']::before,
   .nc-hint[data-tone='busy']::before,
+  .nc-tool.is-active,
+  .nc-swatch.is-active,
   .nc-mark svg {
     animation: none;
   }
   .nc-btn,
+  .nc-nav-btn,
   .nc-tool,
   .nc-swatch,
   .nc-weight,

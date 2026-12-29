@@ -1,10 +1,10 @@
-# Chrome Web Store listing: NhakoCapture 2.2.0
+# Chrome Web Store listing: NhakoCapture 2.4.0
 
 Everything the developer dashboard asks for, in the order it asks. Copy each
 block into the matching field. The text blocks are plain text on purpose: the
 store doesn't render Markdown, so bullets are `•` and headings are capitals.
 
-Upload: `dist/NhakoCapture-2.2.0.zip`, built by `./tools/package.sh`.
+Upload: `dist/NhakoCapture-2.4.0.zip`, built by `./tools/package.sh`.
 
 ---
 
@@ -186,7 +186,7 @@ https://github.com/kimzam30/NhakoCapture/blob/main/PRIVACY.md
 ---
 
 ## 4. Before you press Submit
-- [ ] `./tools/package.sh` ran clean and built `dist/NhakoCapture-2.2.0.zip`
+- [ ] `./tools/package.sh` ran clean and built `dist/NhakoCapture-2.4.0.zip`
 - [ ] Load the zip's contents unpacked once in Chrome and try: shortcut, drag, every tool, Copy, Save, Whole page, Save as PDF
 - [ ] `PRIVACY.md` is pushed and the GitHub repository is public, so the privacy policy URL opens
 - [ ] The developer account's contact email is verified (Account tab)

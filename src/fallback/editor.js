@@ -43,18 +43,34 @@
    * overlaid state permanently -- the one case where that state would be the
    * norm rather than the exception. */
   const CHROME = { x: 24, top: 76, bottom: 88 };
+  const ZOOM_MIN = 0.25;
+  const ZOOM_MAX = 4;
+  const ZOOM_STEP = 0.25;
 
-  function fit(bitmap) {
+  function fitMetrics(bitmap) {
     const availW = Math.max(64, window.innerWidth - CHROME.x * 2);
     const availH = Math.max(64, window.innerHeight - CHROME.top - CHROME.bottom);
-    const scale = Math.min(availW / bitmap.naturalWidth, availH / bitmap.naturalHeight, 1);
-    const width = Math.round(bitmap.naturalWidth * scale);
-    const height = Math.round(bitmap.naturalHeight * scale);
+    const fitPage = Math.min(availW / bitmap.naturalWidth, availH / bitmap.naturalHeight, 1);
+    const fitWidth = Math.min(availW / bitmap.naturalWidth, 1);
+    const isTall = bitmap.naturalHeight > bitmap.naturalWidth * 2 && fitWidth > fitPage * 1.15;
+    return { availW, availH, fitPage, fitWidth, isTall };
+  }
+
+  function layoutForScale(bitmap, scale) {
+    const { availH } = fitMetrics(bitmap);
+    const width = Math.max(64, Math.round(bitmap.naturalWidth * scale));
+    const height = Math.max(64, Math.round(bitmap.naturalHeight * scale));
+    const spacerW = Math.max(window.innerWidth, width + CHROME.x * 2);
+    const spacerH = Math.max(window.innerHeight, height + CHROME.top + CHROME.bottom);
+    const overflows = width > window.innerWidth - CHROME.x * 2 + 1 || height > availH + 1;
     return {
-      left: Math.round((window.innerWidth - width) / 2),
-      top: Math.round(CHROME.top + (availH - height) / 2),
+      left: Math.round((spacerW - width) / 2),
+      top: overflows ? CHROME.top : Math.round(CHROME.top + (availH - height) / 2),
       width,
       height,
+      spacerW,
+      spacerH,
+      overflows,
     };
   }
 
@@ -85,6 +101,8 @@
   /* The fit currently in force. A remount compares against it to learn how far
    * the capture scaled, which is what the ops and the frame are rescaled by. */
   let currentBox = null;
+  let zoomMode = 'auto';       // auto | fit | fit-width | manual
+  let zoomScale = 1;
 
   /* One level of indirection so ops can outlive the modules that listen to it:
    * opsModule.create takes its onChange once, but annotate and rail are rebuilt
@@ -147,9 +165,24 @@
   function mount(carry = null) {
     const { bitmap, cssText, capped } = capture;
 
-    const box = fit(bitmap);
+    const fm = fitMetrics(bitmap);
+    if (zoomMode === 'auto') {
+      zoomMode = fm.isTall ? 'fit-width' : 'fit';
+    }
+    if (zoomMode === 'fit') zoomScale = fm.fitPage;
+    else if (zoomMode === 'fit-width') zoomScale = fm.fitWidth;
+    else zoomScale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomScale));
+
+    const box = layoutForScale(bitmap, zoomScale);
     const scale = carry && currentBox ? box.width / currentBox.width : 1;
     currentBox = box;
+
+    const scrollPort = document.getElementById('scroll-port');
+    const scrollSpacer = document.getElementById('scroll-spacer');
+    if (scrollSpacer) {
+      scrollSpacer.style.width = `${box.spacerW}px`;
+      scrollSpacer.style.height = `${box.spacerH}px`;
+    }
 
     /* Nothing may reach the modules from the mount being replaced -- their DOM
      * is already gone. Re-pointed at the new ones at the end of this function. */
@@ -159,7 +192,15 @@
     const metrics = geometry.measure(
       bitmap.naturalWidth, bitmap.naturalHeight, box.width, box.height);
 
-    const stage = stageModule.mount({ bitmap, metrics, cssText, box, clip: false }, cleanup);
+    const stage = stageModule.mount({
+      bitmap,
+      metrics,
+      cssText,
+      box,
+      clip: false,
+      container: scrollSpacer ?? undefined,
+      scrollable: Boolean(scrollSpacer),
+    }, cleanup);
 
     const selection = selectionModule.create({
       layer: stage.layer,
@@ -173,6 +214,7 @@
         toolbar.setHint(mode === 'adjusting'
           ? 'Mark it up, or drag the edges to adjust'
           : 'Drag over anything to capture it');
+        toolbar.syncNav?.(selection.canBack, selection.canForward);
         annotate.paint();
         rail.position(mode === 'adjusting' ? rect : null, toolbar.bottom() - stage.origin.y);
         rail.sync();
@@ -209,17 +251,62 @@
       },
     });
 
+    const remountWithZoom = (nextMode, nextScale) => {
+      const carryState = { rect: selection.rect, tool: annotate.tool };
+      const rx = scrollPort && scrollPort.scrollWidth > scrollPort.clientWidth
+        ? (scrollPort.scrollLeft + scrollPort.clientWidth / 2) / scrollPort.scrollWidth
+        : 0.5;
+      const ry = scrollPort && scrollPort.scrollHeight > scrollPort.clientHeight
+        ? (scrollPort.scrollTop + scrollPort.clientHeight / 2) / scrollPort.scrollHeight
+        : 0;
+      zoomMode = nextMode;
+      if (nextScale !== undefined) {
+        zoomScale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, nextScale));
+      }
+      cleanup.runAll();
+      mount(carryState);
+      if (scrollPort) {
+        scrollPort.scrollLeft = Math.max(0, Math.round(rx * scrollPort.scrollWidth - scrollPort.clientWidth / 2));
+        scrollPort.scrollTop = Math.max(0, Math.round(ry * scrollPort.scrollHeight - scrollPort.clientHeight / 2));
+      }
+    };
+
     const toolbar = toolbarModule.create({
       layer: stage.layer,
       origin: stage.origin,
       // Lift the pill into the margin above the capture.
       top: -(CHROME.top - 16),
       actions: {
+        back: () => selection.back(),
+        forward: () => selection.forward(),
+        zoom: {
+          in: () => remountWithZoom('manual', Math.round((zoomScale + ZOOM_STEP) * 100) / 100),
+          out: () => remountWithZoom('manual', Math.round((zoomScale - ZOOM_STEP) * 100) / 100),
+          reset: () => {
+            const isAt100 = Math.abs(zoomScale - 1) < 0.02;
+            remountWithZoom(isAt100 ? (fm.isTall ? 'fit-width' : 'fit') : 'manual', 1);
+          },
+          toggleFit: () => {
+            if (fm.isTall) {
+              remountWithZoom(zoomMode === 'fit-width' ? 'fit' : 'fit-width');
+            } else {
+              remountWithZoom('fit');
+            }
+          },
+        },
         /* No captureVisiblePage: the whole capture IS the frame here, so
          * offering it would be a button that selects everything. No savePdf
          * either -- there is no live tab behind this window to print. */
         cancel: () => window.close(),
       },
+    });
+
+    toolbar.setPinned(box.overflows);
+    rail.setPinned(box.overflows);
+    toolbar.syncZoom(zoomScale * 100, {
+      canIn: zoomScale < ZOOM_MAX - 0.01,
+      canOut: zoomScale > ZOOM_MIN + 0.01,
+      fitLabel: fm.isTall ? (zoomMode === 'fit-width' ? 'Fit Page' : 'Fit Width') : 'Fit',
     });
 
     handlers.change = () => { annotate.paint(); rail.sync(); };
@@ -255,7 +342,7 @@
     if (capped) {
       requestAnimationFrame(() => {
         toolbar.setNotice(
-          `Cut off at ${bitmap.naturalHeight}px — the page keeps going`
+          `Cut off at ${bitmap.naturalHeight}px, the page keeps going`
         );
       });
     }
@@ -302,6 +389,22 @@
       if (mod && event.key.toLowerCase() === 'y') { stop(); ops.redo(); return; }
       if (mod && event.key.toLowerCase() === 'c') { stop(); finish('copy'); return; }
       if (mod && event.key.toLowerCase() === 's') { stop(); finish('save'); return; }
+      if (mod && (event.key === '=' || event.key === '+')) {
+        stop();
+        remountWithZoom('manual', Math.round((zoomScale + ZOOM_STEP) * 100) / 100);
+        return;
+      }
+      if (mod && event.key === '-') {
+        stop();
+        remountWithZoom('manual', Math.round((zoomScale - ZOOM_STEP) * 100) / 100);
+        return;
+      }
+      if (mod && event.key === '0') {
+        stop();
+        const isAt100 = Math.abs(zoomScale - 1) < 0.02;
+        remountWithZoom(isAt100 ? (fm.isTall ? 'fit-width' : 'fit') : 'manual', 1);
+        return;
+      }
       if (mod) return;
       if (selection.rect && !event.altKey && rail.handleKey(event.key)) { stop(); return; }
       if (selection.onKeyDown(event)) stop();
@@ -384,6 +487,16 @@
         }
       }, 200);
     });
+
+    /* Ctrl+Wheel zooms smoothly; normal Wheel scrolls the tall preview. */
+    if (scrollPort) {
+      cleanup.listen(scrollPort, 'wheel', (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        remountWithZoom('manual', Math.round((zoomScale + delta) * 100) / 100);
+      }, { passive: false });
+    }
 
     stage.root.focus({ preventScroll: true });
   }

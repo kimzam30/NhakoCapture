@@ -1132,6 +1132,35 @@ function loadBackground({ captureFails = false, injectFails = false, cssFails = 
   eq('and drops the handoff', handoffs().length, 0);
 }
 
+/* --- v2.4.0 popout floating popup and whole-page prep/stitch phases ------ */
+{
+  const { listeners, calls, store, handoffs } = loadBackground();
+  const reply = await new Promise((resolve) => {
+    listeners.message(
+      { type: 'nc:popout', dataUrl: 'data:image/png;base64,AAAA', width: 640, height: 420 },
+      { tab: { id: 5 } }, resolve
+    );
+  });
+  ok('nc:popout reports success', reply?.ok === true);
+  eq('creates one session handoff', handoffs().length, 1);
+  ok('small popout travels inline in storage.session',
+    typeof store[handoffs()[0]]?.capturedImage === 'string');
+  const win = calls.filter((c) => c.name === 'windows.create').pop().args[0];
+  eq('opens as a floating popup window', win.type, 'popup');
+  ok('no blob minted for small popout', !calls.some(
+    (c) => c.name === 'runtime.sendMessage' && c.args[0].op === 'make-blob-url'));
+}
+
+{
+  const { listeners, calls } = loadBackground();
+  listeners.message({ type: 'nc:progress', phase: 'preparing' }, { tab: { id: 9 } }, () => {});
+  listeners.message({ type: 'nc:progress', phase: 'stitching' }, { tab: { id: 9 } }, () => {});
+  await new Promise((r) => setTimeout(r, 0));
+  const texts = calls.filter((c) => c.name === 'setBadgeText').map((c) => c.args[0].text);
+  ok('preparing phase sets immediate ellipsis badge', texts.includes('...'));
+  ok('stitching phase sets 99% badge', texts.includes('99%'));
+}
+
 console.log(`\nbackground: ${pass} passed, ${failures.length} failed\n`);
 if (failures.length) {
   for (const f of failures) console.error('  FAIL  ' + f);

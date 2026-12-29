@@ -46,27 +46,16 @@
    * overlay clips (the stage IS the viewport, so there is no outside), but the
    * fallback window fits the capture into a letterboxed box and needs the pill
    * and rail to sit in the margin around it. */
-  function mount({ bitmap, metrics, cssText, box, clip = true }, cleanup) {
+  function mount({ bitmap, metrics, cssText, box, clip = true, container, scrollable = false }, cleanup) {
     /* A previous host can survive a page's own DOM tricks; never stack two. */
     document.getElementById(HOST_ID)?.remove();
 
     const host = document.createElement('div');
     host.id = HOST_ID;
-    /* The host's geometry is pinned INLINE, with !important, not left to
-     * :host in the shadow sheet.
-     *
-     * A page's own stylesheet beats a :host rule -- outer styles win that
-     * cascade -- so a site with `div { width: 50% }` or `div { transform:
-     * scale(.9) }` or `div { position: relative }` reached straight through
-     * and shrank, moved or un-fixed the overlay, leaving the frozen backdrop
-     * out of register with every coordinate measured against the viewport.
-     * Only an inline !important declaration outranks all of those. It also
-     * keeps the host alive on a page that says `div { display: none
-     * !important }`. */
     const pin = (prop, value) => host.style.setProperty(prop, value, 'important');
     pin('display', 'block');
-    pin('position', 'fixed');
-    pin('z-index', '2147483647');
+    pin('position', scrollable ? 'absolute' : 'fixed');
+    pin('z-index', scrollable ? '1' : '2147483647');
     pin('margin', '0');
     pin('padding', '0');
     pin('border', '0');
@@ -102,7 +91,7 @@
     const root = el('div', 'nc-root', shadow);
     if (!clip) root.classList.add('is-unclipped');
     root.setAttribute('role', 'application');
-    root.setAttribute('aria-label', 'NhakoCapture — drag over anything to capture it');
+    root.setAttribute('aria-label', 'NhakoCapture: drag over anything to capture it');
     root.tabIndex = -1;
 
     /* Reuse the Image already decoded during handoff rather than decoding the
@@ -126,11 +115,16 @@
     const layer = el('div', 'nc-layer', root);
     layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
 
-    document.documentElement.appendChild(host);
+    (container ?? document.documentElement).appendChild(host);
     cleanup.add(() => host.remove());
 
     const view = { width: metrics.cssWidth, height: metrics.cssHeight };
-    const origin = box ? { x: box.left, y: box.top } : { x: 0, y: 0 };
+    const origin = scrollable
+      ? {
+          get x() { return host.getBoundingClientRect().left; },
+          get y() { return host.getBoundingClientRect().top; },
+        }
+      : (box ? { x: box.left, y: box.top } : { x: 0, y: 0 });
 
     /* Position the four rects so the hole is exactly `rect`. With no selection
      * the top rect covers everything and the other three collapse. */

@@ -286,7 +286,7 @@
       await sleep(quotaBackoff * (attempt + 1));
       attempt += 1;
     }
-    throw new Error('the browser kept refusing to capture — rate limit');
+    throw new Error('the browser kept refusing to capture (rate limit)');
   }
 
   /* `hide` and `show` are supplied by the caller because the stage owns the
@@ -299,7 +299,7 @@
    * suite nobody wants to run is a suite that stops being run. Production
    * callers pass neither. */
   async function run({
-    hide, show, onProgress, shouldCancel, scaleY = 1,
+    hide, show, onProgress, onPhase, shouldCancel, scaleY = 1,
     minInterval = MIN_CAPTURE_INTERVAL,
     quotaBackoff = QUOTA_BACKOFF,
     prePass = true,
@@ -329,6 +329,7 @@
       const viewH = window.innerHeight;
 
       if (prePass) {
+        onPhase?.('preparing');
         await lazyLoadPrePass({ viewHeight: viewH, shouldCancel, stepDelay: prepassDelay });
       }
       if (shouldCancel?.()) throw new Cancelled();

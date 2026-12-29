@@ -1044,7 +1044,7 @@ async function main() {
       check('the start of a capture is announced from outside it',
         /Capturing the whole page/.test(during.announced), JSON.stringify(during));
       check('...which the pill hint could not have done from inside a hidden host',
-        during.hintInShadow === 'Scrolling through the page…', during.hintInShadow);
+        during.hintInShadow === 'Preparing', during.hintInShadow);
 
       /* Endpoint 2: arrival. */
       await cdp.eval(`globalThis.__capture.catch(() => {}).then(() => 'settled')`);
@@ -1616,7 +1616,7 @@ async function main() {
         check('a capped capture says so, in the pill', capped.hidden === false,
           JSON.stringify(capped));
         check('...naming a height rather than a vague warning',
-          /^Cut off at \d+px — the page keeps going$/.test(capped.text || ''),
+          /^Cut off at \d+px, the page keeps going$/.test(capped.text || ''),
           capped.text);
         check("...and the height quoted is this image's own",
           typeof capped.imageHeight === 'number' && capped.imageHeight > 0 &&
@@ -1755,6 +1755,26 @@ async function main() {
           `frame ${before.frameW}->${after.frameW}, box ${before.boxW}->${after.boxW}`);
         check('the annotation canvas is still mounted', after.canvas === true,
           JSON.stringify(after));
+
+        /* v2.4.0: editor zoom controls zoom the stage smoothly and update readout */
+        const zoomBefore = JSON.parse(await shadowEval(cdp, `
+          const readout = sr.querySelector('.nc-zoom-readout');
+          return JSON.stringify({
+            text: readout ? readout.textContent : null,
+            boxW: document.getElementById('nhako-capture-host').getBoundingClientRect().width,
+          });`));
+        await shadowEval(cdp, `sr.querySelector('[aria-label^="Zoom in"]').click();`);
+        await sleep(150);
+        const zoomAfter = JSON.parse(await shadowEval(cdp, `
+          const readout = sr.querySelector('.nc-zoom-readout');
+          return JSON.stringify({
+            text: readout ? readout.textContent : null,
+            boxW: document.getElementById('nhako-capture-host').getBoundingClientRect().width,
+          });`));
+        check('editor zoom readout is shown', /^\d+%$/.test(zoomBefore.text || ''), JSON.stringify(zoomBefore));
+        check('clicking Zoom in grows the preview stage',
+          zoomAfter.boxW > zoomBefore.boxW && zoomAfter.text !== zoomBefore.text,
+          `${JSON.stringify(zoomBefore)} -> ${JSON.stringify(zoomAfter)}`);
 
         await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id3 });
         await cdp.send('Emulation.clearDeviceMetricsOverride');

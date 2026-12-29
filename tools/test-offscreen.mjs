@@ -269,6 +269,16 @@ const PNG = 'data:image/png;base64,AAAA';
   ok('and copies in-process', copied?.ok === true && copied.via === 'clipboard-api');
 }
 
+/* --- v2.4.0 skip dead rung 1 in unfocused Chrome offscreen.html ---------- */
+{
+  const t = loadOffscreen();
+  t.sandbox.document.hasFocus = () => false;
+  const res = await t.sandbox.copyImage(PNG);
+  eq('unfocused offscreen doc skips rung 1 cleanly', t.written.length, 0);
+  eq('and falls straight through to rung 2', res?.via, 'copy-event-html');
+  ok('still reports degraded honestly', res?.degraded === true);
+}
+
 console.log(`\noffscreen: ${pass} passed, ${failures.length} failed\n`);
 if (failures.length) {
   for (const f of failures) console.error('  FAIL  ' + f);

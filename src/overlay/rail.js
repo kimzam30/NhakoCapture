@@ -14,16 +14,45 @@
   if (!NC || NC.modules.rail) return;
 
   const ICON = {
-    pencil: '<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/>',
-    arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
-    blur: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h.01M11 8h.01M15 8h.01M7 12h.01M11 12h.01M15 12h.01M7 16h.01M11 16h.01M15 16h.01"/>',
-    highlight: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
-    text: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
-    zoom: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
-    undo: '<path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/>',
-    redo: '<path d="M21 7v6h-6"/><path d="M21 13a9 9 0 1 1-3-7.7L21 8"/>',
-    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-    save: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    pencil:
+      '<path d="M15.5 4.5 19.5 8.5 8.5 19.5 4 20.5 5 16 15.5 4.5Z" fill="currentColor" fill-opacity="0.2"/>' +
+      '<path d="M13 7l4 4" stroke-width="1.5"/>',
+    arrow:
+      '<path d="M6 18 18 6"/>' +
+      '<path d="M10 6h8v8l-3.2-3.2L10 6Z" fill="currentColor" fill-opacity="0.24"/>',
+    blur:
+      '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5" fill="currentColor" fill-opacity="0.16"/>' +
+      '<circle cx="8.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/>' +
+      '<circle cx="12" cy="8.5" r="1.15" fill="currentColor" fill-opacity="0.7" stroke="none"/>' +
+      '<circle cx="15.5" cy="8.5" r="1.15" fill="currentColor" fill-opacity="0.4" stroke="none"/>' +
+      '<circle cx="8.5" cy="12" r="1.15" fill="currentColor" fill-opacity="0.7" stroke="none"/>' +
+      '<circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/>' +
+      '<circle cx="15.5" cy="12" r="1.15" fill="currentColor" fill-opacity="0.7" stroke="none"/>' +
+      '<circle cx="8.5" cy="15.5" r="1.15" fill="currentColor" fill-opacity="0.4" stroke="none"/>' +
+      '<circle cx="12" cy="15.5" r="1.15" fill="currentColor" fill-opacity="0.7" stroke="none"/>' +
+      '<circle cx="15.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/>',
+    highlight:
+      '<path d="M14.5 4.5 19.5 9.5 10.5 18.5H5.5V13.5L14.5 4.5Z" fill="currentColor" fill-opacity="0.2"/>' +
+      '<path d="M4 20.5h16" stroke-opacity="0.55" stroke-width="2"/>',
+    text:
+      '<rect x="4" y="4" width="16" height="4" rx="1.2" fill="currentColor" fill-opacity="0.18" stroke="none"/>' +
+      '<path d="M5 7V4.5h14V7"/><path d="M12 4.5V19.5"/><path d="M8.5 19.5h7"/>',
+    zoom:
+      '<circle cx="10.5" cy="10.5" r="7" fill="currentColor" fill-opacity="0.16"/>' +
+      '<path d="m15.8 15.8 4.7 4.7"/><path d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/>',
+    undo:
+      '<path d="M7 9H3.5V5.5"/><path d="M4 9a8.2 8.2 0 1 1 2 9.5"/>',
+    redo:
+      '<path d="M17 9h3.5V5.5"/><path d="M20 9a8.2 8.2 0 1 0-2 9.5"/>',
+    copy:
+      '<rect x="9" y="8.5" width="11.5" height="12" rx="2.4" fill="currentColor" fill-opacity="0.2"/>' +
+      '<path d="M6 15.5H5.5A2.5 2.5 0 0 1 3 13V5.5A2.5 2.5 0 0 1 5.5 3H13a2.5 2.5 0 0 1 2.5 2.5V6"/>',
+    save:
+      '<path d="M4 15.5v3A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-3" fill="currentColor" fill-opacity="0.14"/>' +
+      '<path d="M12 3.5V15"/><path d="m8 11 4 4 4-4"/>',
+    popout:
+      '<rect x="3.5" y="5.5" width="14" height="14" rx="2.5" fill="currentColor" fill-opacity="0.18"/>' +
+      '<path d="M13 4h7v7"/><path d="M20 4 11.5 12.5"/>',
   };
 
   /* Named for what they do to the picture, in the words people already use
@@ -153,6 +182,7 @@
     /* finish */
     const doneGroup = group(rail);
     doneGroup.classList.add('nc-group--done');
+
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'nc-btn nc-btn--primary';
@@ -170,6 +200,17 @@
     saveBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); actions.save(); });
 
     doneGroup.append(copyBtn, saveBtn);
+
+    if (typeof actions.popout === 'function') {
+      const popoutBtn = document.createElement('button');
+      popoutBtn.type = 'button';
+      popoutBtn.className = 'nc-btn nc-btn--soft';
+      popoutBtn.append(NC.svg(svg('popout')), label('Pop out'));
+      popoutBtn.setAttribute('aria-label', 'Open in popup editor');
+      popoutBtn.title = `Pop out (${MOD}O)`;
+      popoutBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); actions.popout(); });
+      doneGroup.append(popoutBtn);
+    }
     layer.appendChild(rail);
 
     function sync() {
@@ -232,6 +273,9 @@
 
       sync,
       position,
+      setPinned(pinned) {
+        rail.classList.toggle('is-pinned', Boolean(pinned));
+      },
       TOOLS,
       /* Single-key tool shortcuts, Opera-style. */
       handleKey(key) {

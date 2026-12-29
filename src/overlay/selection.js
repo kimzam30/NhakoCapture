@@ -51,6 +51,24 @@
     let mode = 'idle';    // idle | drawing | adjusting
     let drag = null;
 
+    /* Frame history: enables Back / Forward between idle, drag boxes, and
+     * Visible area without making Visible area a one-way street. */
+    let history = [null];
+    let historyIndex = 0;
+
+    const cloneRect = (r) => (r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null);
+    const sameRect = (a, b) => {
+      if (!a && !b) return true;
+      if (!a || !b) return false;
+      return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+    };
+    function recordHistory(next) {
+      if (sameRect(history[historyIndex], next)) return;
+      history = history.slice(0, historyIndex + 1);
+      history.push(cloneRect(next));
+      historyIndex = history.length - 1;
+    }
+
     const clamp = (r) => geometry.clampToViewport(r, view.width, view.height);
 
     function emit() {
@@ -145,6 +163,7 @@
             paint();
           } else {
             mode = 'adjusting';
+            recordHistory(rect);
           }
           emit();
         },
@@ -172,7 +191,7 @@
           paint();
           emit();
         },
-        finish: () => emit(),
+        finish: () => { recordHistory(rect); emit(); },
       };
     }
 
@@ -199,7 +218,7 @@
           paint();
           emit();
         },
-        finish: () => emit(),
+        finish: () => { recordHistory(rect); emit(); },
       };
     }
 
@@ -267,14 +286,29 @@
       return true;
     }
 
-    function set(next) {
+    function set(next, { record = true } = {}) {
       rect = next ? clamp(next) : null;
       mode = rect ? 'adjusting' : 'idle';
+      if (record) recordHistory(rect);
       paint();
       emit();
     }
 
     function clear() { set(null); }
+
+    function back() {
+      if (historyIndex <= 0) return false;
+      historyIndex -= 1;
+      set(cloneRect(history[historyIndex]), { record: false });
+      return true;
+    }
+
+    function forward() {
+      if (historyIndex >= history.length - 1) return false;
+      historyIndex += 1;
+      set(cloneRect(history[historyIndex]), { record: false });
+      return true;
+    }
 
     return {
       onPointerDown,
@@ -283,9 +317,13 @@
       onKeyDown,
       set,
       clear,
+      back,
+      forward,
       selectAll: () => set({ x: 0, y: 0, w: view.width, h: view.height }),
       get rect() { return rect; },
       get mode() { return mode; },
+      get canBack() { return historyIndex > 0; },
+      get canForward() { return historyIndex < history.length - 1; },
     };
   }
 

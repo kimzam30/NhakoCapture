@@ -193,6 +193,7 @@
         stage.root.dataset.mode = mode;
         toolbar.avoid(rect);
         toolbar.setHint(hintFor(mode));
+        toolbar.syncNav?.(selection.canBack, selection.canForward);
         annotate.paint();
         rail.position(mode === 'adjusting' ? rect : null, toolbar.bottom());
         rail.sync();
@@ -228,6 +229,7 @@
       actions: {
         copy: () => finish('copy'),
         save: () => finish('save'),
+        popout: () => finish('popout'),
       },
     });
     session.rail = rail;
@@ -235,6 +237,8 @@
     const toolbar = toolbarModule.create({
       layer: stage.layer,
       actions: {
+        back: () => selection.back(),
+        forward: () => selection.forward(),
         captureVisiblePage: () => selection.selectAll(),
         captureFullPage: () => captureFullPage(),
         /* Evaluated once, at mount. The page is frozen under a scrim from this
@@ -318,6 +322,7 @@
       if (mod && event.key.toLowerCase() === 'y') { stop(); ops.redo(); return; }
       if (mod && event.key.toLowerCase() === 'c') { stop(); finish('copy'); return; }
       if (mod && event.key.toLowerCase() === 's') { stop(); finish('save'); return; }
+      if (mod && event.key.toLowerCase() === 'o') { stop(); finish('popout'); return; }
       if (mod) return;
 
       // Single-key tool shortcuts, but only once there is a frame to draw on.
@@ -372,7 +377,8 @@
       }
       session.finishing = true;
       const mine = session;
-      toolbar.setHint(action === 'copy' ? 'Copying…' : 'Saving…', 'busy');
+      const busyText = action === 'copy' ? 'Copying…' : action === 'popout' ? 'Opening popup…' : 'Saving…';
+      toolbar.setHint(busyText, 'busy');
 
       let res;
       try {
@@ -380,6 +386,15 @@
          * the user's activation, which the offscreen document never does. */
         if (action === 'copy' && await clipboard.writePng(canvas)) {
           res = { ok: true, via: 'page' };
+        } else if (action === 'popout') {
+          const { width, height } = canvas;
+          let dataUrl = canvas.toDataURL('image/png');
+          if (dataUrl.length > MAX_HANDOFF_CHARS) dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+          canvas.width = 0;
+          canvas.height = 0;
+          res = await chrome.runtime.sendMessage({
+            type: 'nc:popout', dataUrl, width, height,
+          });
         } else {
           res = await chrome.runtime.sendMessage({
             type: `nc:${action}`, dataUrl: canvas.toDataURL('image/png'),
@@ -394,19 +409,11 @@
       session.finishing = false;
 
       if (res?.ok) {
+        if (action === 'popout') {
+          destroy();
+          return;
+        }
         if (res.degraded) {
-          /* Pasted as HTML rather than a real image flavour. Say so instead of
-           * letting it look like a clean copy that silently is not one.
-           *
-           * Through the NOTICE, not the hint: below 640px the hint is
-           * display:none, and this overlay tears itself down 1.6s later. Put
-           * here, the one message that tells the user their clipboard does not
-           * hold a real image would have been invisible on every narrow
-           * window, with no second chance to see it.
-           *
-           * Short text on the badge, full sentence in the hint and the title,
-           * because the notice has to survive a 400px pill without pushing it
-           * off screen. */
           toolbar.setNotice('Copied as HTML');
           toolbar.setHint(res.note ?? 'Copied (as HTML)', 'success');
           celebrate(DEGRADED_DONE_MS);
@@ -418,8 +425,12 @@
       }
 
       if (res?.cancelled) { toolbar.setHint(hintFor(selection.mode)); return; }
-      toolbar.setHint(action === 'copy' ? 'Couldn’t copy that. Try again?'
-                                        : 'Couldn’t save that. Try again?', 'error');
+      const errText = action === 'copy'
+        ? 'Couldn’t copy that. Try again?'
+        : action === 'popout'
+          ? 'Couldn’t open popup. Try again?'
+          : 'Couldn’t save that. Try again?';
+      toolbar.setHint(errText, 'error');
       console.error('[NhakoCapture]', action, 'failed:', res?.error);
     }
     session.finish = finish;
@@ -445,11 +456,10 @@
       session.cancelRequested = false;
 
       const startedAt = Date.now();
-      /* The hint is set for sighted users; the announcer is what actually
-       * reaches a screen reader, because the pill is about to be hidden and
-       * this one is not. The badge that follows is browser chrome and is not
-       * in the accessibility tree at all. */
-      toolbar.setHint('Scrolling through the page…');
+      /* Light up the badge at 0ms so the user gets immediate feedback before
+       * the overlay hides and while lazy-load pre-pass runs. */
+      chrome.runtime.sendMessage({ type: 'nc:progress', phase: 'preparing' }).catch(() => {});
+      toolbar.setHint('Preparing', 'busy');
       announcer.say('Capturing the whole page. This takes a few seconds.');
 
       try {
@@ -457,6 +467,9 @@
           hide: () => stage.hide(),
           show: () => { if (session) stage.show(); },
           shouldCancel: () => !session || session.cancelRequested === true,
+          onPhase: (phase) => {
+            chrome.runtime.sendMessage({ type: 'nc:progress', phase }).catch(() => {});
+          },
           /* The badge, not the pill. The pill is hidden for the duration by
            * design, and browser chrome is the one surface that cannot end up
            * inside the screenshot. Fire-and-forget -- a dropped progress tick
@@ -485,7 +498,8 @@
 
         const captureMs = Date.now() - startedAt;
 
-        toolbar.setHint('Putting it together…');
+        chrome.runtime.sendMessage({ type: 'nc:progress', phase: 'stitching' }).catch(() => {});
+        toolbar.setHint('Stitching', 'busy');
         let canvas;
         try {
           canvas = await stitchModule.stitch(result.tiles, {
@@ -505,7 +519,7 @@
           `[NhakoCapture] full page: ${result.tiles.length} tiles in ${captureMs}ms ` +
           `(${Math.round(captureMs / result.tiles.length)}ms/tile), ` +
           `stitched ${canvas.width}x${canvas.height} in ${elapsed - captureMs}ms, ` +
-          `${result.fullDocumentHeight}px document${result.capped ? ' — CAPPED' : ''}`
+          `${result.fullDocumentHeight}px document${result.capped ? ' (CAPPED)' : ''}`
         );
 
         /* Handed over as a data URL because extension messaging serialises to
@@ -518,8 +532,13 @@
          * after the user has waited through the whole capture. JPEG at high
          * quality is a fraction of the size and still far sharper than any
          * downscale would have been. */
+        const { width: canvasWidth, height: canvasHeight } = canvas;
         let dataUrl = canvas.toDataURL('image/png');
         if (dataUrl.length > MAX_HANDOFF_CHARS) dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        /* Release the stitched backing store immediately so it does not sit in
+         * tab memory alongside the multi-megabyte data URL during handoff. */
+        canvas.width = 0;
+        canvas.height = 0;
         /* A canvas past the browser's size or memory limit does not throw: it
          * encodes to the empty "data:," and the editor would open on nothing. */
         if (dataUrl.length < 32) {
@@ -531,8 +550,8 @@
         const handoff = await chrome.runtime.sendMessage({
           type: 'nc:full-page-done',
           dataUrl,
-          width: canvas.width,
-          height: canvas.height,
+          width: canvasWidth,
+          height: canvasHeight,
           capped: result.capped,
         }).catch((err) => ({ ok: false, error: String(err) }));
 
@@ -547,7 +566,7 @@
         /* The other endpoint. Said before teardown, and from an element that
          * outlives the overlay by design. */
         announcer.say(
-          `Got the whole page, ${canvas.width} by ${canvas.height} pixels` +
+          `Got the whole page, ${canvasWidth} by ${canvasHeight} pixels` +
           `${result.capped ? ', cut off at the size limit' : ''}. Opening it in a new window.`
         );
 

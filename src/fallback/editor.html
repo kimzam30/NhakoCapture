@@ -16,6 +16,18 @@
     color: #f7f1f9;
     -webkit-font-smoothing: antialiased;
   }
+  #scroll-port {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+    scrollbar-color: rgba(255, 145, 231, 0.35) transparent;
+    scrollbar-width: thin;
+  }
+  #scroll-spacer {
+    position: relative;
+    min-width: 100%;
+    min-height: 100%;
+  }
   /* Shown only if the capture never arrives. */
   #empty {
     display: none;
@@ -35,10 +47,11 @@
 </style>
 </head>
 <body>
+  <div id="scroll-port"><div id="scroll-spacer"></div></div>
   <div id="empty">
     <img src="../../icons/icon128.png" alt="">
     <b>Nothing here yet</b>
-    <span>This window only holds one screenshot at a time. Close it and press the shortcut again.</span>
+    <span>This capture is no longer available. Close this window and take a new screenshot.</span>
   </div>
 
   <!--

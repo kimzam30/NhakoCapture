@@ -106,26 +106,38 @@ function writeViaCopyEvent(dataUrl) {
   });
 }
 
+const IS_OFFSCREEN_DOC = /\/offscreen\.html$/.test(globalThis.location?.pathname ?? '');
+
 async function copyImage(dataUrl) {
-  const blob = await dataUrlToBlob(dataUrl);
+  /* An offscreen document in Chrome is never focused, so navigator.clipboard.write
+   * always rejects with NotAllowedError. Skip the dead attempt there and go
+   * straight to rung 2. Firefox runs this file in its background page (not
+   * offscreen.html), where clipboardWrite allows rung 1 to succeed. */
+  const skipRung1 = IS_OFFSCREEN_DOC && typeof document.hasFocus === 'function' && !document.hasFocus();
+  let apiErr = null;
+
+  if (!skipRung1) {
+    try {
+      const blob = await dataUrlToBlob(dataUrl);
+      return { ok: true, via: await writeViaClipboardApi(blob) };
+    } catch (err) {
+      apiErr = err;
+    }
+  }
 
   try {
-    return { ok: true, via: await writeViaClipboardApi(blob) };
-  } catch (apiErr) {
-    try {
-      return {
-        ok: true,
-        via: await writeViaCopyEvent(dataUrl),
-        degraded: true,
-        note: 'Copied. It pastes into chats and docs, but not into image editors',
-        apiError: String(apiErr),
-      };
-    } catch (evtErr) {
-      return {
-        ok: false,
-        error: `clipboard unavailable (api: ${apiErr}; copy-event: ${evtErr})`,
-      };
-    }
+    return {
+      ok: true,
+      via: await writeViaCopyEvent(dataUrl),
+      degraded: true,
+      note: 'Copied. It pastes into chats and docs, but not into image editors',
+      apiError: apiErr ? String(apiErr) : 'offscreen document is never focused',
+    };
+  } catch (evtErr) {
+    return {
+      ok: false,
+      error: `clipboard unavailable (api: ${apiErr ?? 'skipped'}; copy-event: ${evtErr})`,
+    };
   }
 }
 
@@ -171,7 +183,7 @@ async function ncOffscreenHandle(msg) {
 
 /* Only the real offscreen document listens. Loaded into a background page
  * there is nobody to message: the background calls the handler itself. */
-if (/\/offscreen\.html$/.test(globalThis.location?.pathname ?? '')) {
+if (IS_OFFSCREEN_DOC) {
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || msg.target !== TARGET) return false;
     ncOffscreenHandle(msg).then(sendResponse);

@@ -243,6 +243,33 @@ function drag(h, from, to, target) {
   eq('scrim hole matches the frame', h.holes.at(-1), { x: 100, y: 100, w: 300, h: 200 });
 }
 
+/* --- v2.4.0 frame history (Back / Forward) ----------------------------------- */
+{
+  const h = harness();
+  eq('starts with no back history', h.sel.canBack, false);
+  eq('starts with no forward history', h.sel.canForward, false);
+
+  drag(h, [100, 100], [400, 300]);
+  eq('drag enables back', h.sel.canBack, true);
+  eq('drag has no forward yet', h.sel.canForward, false);
+
+  h.sel.selectAll();
+  eq('selectAll sets full viewport', h.sel.rect, { x: 0, y: 0, w: 1280, h: 720 });
+  ok('back from selectAll returns to drag frame', h.sel.back());
+  eq('drag frame restored', h.sel.rect, { x: 100, y: 100, w: 300, h: 200 });
+  eq('forward is now available', h.sel.canForward, true);
+
+  ok('second back returns to idle', h.sel.back());
+  eq('idle frame is null', h.sel.rect, null);
+  eq('back disabled at start', h.sel.canBack, false);
+
+  ok('forward restores drag frame', h.sel.forward());
+  eq('drag frame back again', h.sel.rect, { x: 100, y: 100, w: 300, h: 200 });
+  ok('second forward restores selectAll', h.sel.forward());
+  eq('selectAll restored', h.sel.rect, { x: 0, y: 0, w: 1280, h: 720 });
+  eq('forward disabled at tip', h.sel.canForward, false);
+}
+
 console.log(`\nselection: ${pass} passed, ${failures.length} failed\n`);
 if (failures.length) {
   for (const f of failures) console.error('  FAIL  ' + f);

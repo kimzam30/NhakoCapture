@@ -10,7 +10,7 @@ Press one shortcut. The page holds still, you drag a box around what matters,
 scribble on it, and it's on your clipboard, ready to paste.
 
 <p>
-  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-c3a6f0">
+  <img alt="Version 2.4.0" src="https://img.shields.io/badge/version-2.4.0-c3a6f0">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-ff91e7">
   <img alt="Plain JavaScript" src="https://img.shields.io/badge/JavaScript-plain-c3a6f0">
   <img alt="Dependencies: none" src="https://img.shields.io/badge/dependencies-0-ff91e7">
@@ -18,6 +18,7 @@ scribble on it, and it's on your clipboard, ready to paste.
   <img alt="Tracking: none" src="https://img.shields.io/badge/tracking-none-ff91e7">
   <img alt="Host permissions: none" src="https://img.shields.io/badge/host%20permissions-none-c3a6f0">
   <a href="https://chromewebstore.google.com/detail/nhakocapture/jappjdkoignhbjjlemegflaleoeebpln"><img alt="Chrome Web Store: free" src="https://img.shields.io/badge/Chrome%20Web%20Store-free-ff91e7"></a>
+  <a href="https://addons.mozilla.org/firefox/addon/nhakocapture"><img alt="Firefox Add-ons: free" src="https://img.shields.io/badge/Firefox%20Add--ons-free-c3a6f0"></a>
 </p>
 
 </div>
@@ -54,8 +55,9 @@ alongside [Nhako Tools](https://tools.nhako.com) and
 | **Mark it up right there** | Pen, arrow, blur, highlighter and text, on top of the page you're already looking at. Seven colours, three line widths, and a magnifier for the fiddly bits. |
 | **Blur that really hides things** | Blur replaces the pixels with a blurred copy of themselves. Nobody can un-blur the file you share. |
 | **Undo everything** | Every mark can be taken back, one at a time, all the way to the start. |
-| **Copy or save** | Straight to your clipboard as a real image, or to a proper Save dialog where you choose the folder. |
-| **The whole page, too** | It scrolls the page for you and stitches it into one tall image. Sticky headers show up once, not on every screenful. |
+| **Copy, save, or pop out** | Straight to your clipboard as a real image, to a proper Save dialog, or popped out into a floating editor window so you can keep inspecting or marking up without saving to disk. |
+| **Back and forward framing** | Switch freely between dragging a custom box, **Visible area**, and idle with Back and Forward controls. |
+| **The whole page, too** | It scrolls the page for you with immediate badge progress and opens a zoomable, scrollable floating preview. Sticky headers show up once, not on every screenful. |
 | **Or a PDF** | Sends the entire page to your browser's print preview, with *Save as PDF* ready to go. |
 | **Private by design** | No internet connection, no account, no analytics. Nothing leaves your computer. |
 
@@ -80,10 +82,10 @@ mocked up. See [For developers](#for-developers) for how they're made.
 
 ## Install
 
-**[Add NhakoCapture from the Chrome Web Store](https://chromewebstore.google.com/detail/nhakocapture/jappjdkoignhbjjlemegflaleoeebpln).**
-It's free, and it works in Chrome, Brave, Edge and other Chromium browsers.
-Click *Add to Chrome* (Brave and Edge say the same, or *Get*), then pin it from
-the puzzle-piece menu so it's always one click away.
+- **[Add NhakoCapture from the Chrome Web Store](https://chromewebstore.google.com/detail/nhakocapture/jappjdkoignhbjjlemegflaleoeebpln)** (free, works in Chrome, Brave, Edge, and other Chromium browsers 116+).
+- **[Add NhakoCapture from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/nhakocapture)** (free, works in Firefox 140+).
+
+Pin it from your browser's extensions menu so it's always one click away.
 
 ### From the source
 
@@ -137,6 +139,8 @@ Press the shortcut again at any time to close it.
 | `Ctrl` `Z` / `Ctrl` `Shift` `Z` | Undo / redo (`⌘` on a Mac) |
 | `Ctrl` `C` | Copy and close |
 | `Ctrl` `S` | Save and close |
+| `Ctrl` `O` | Pop out into a floating editor window |
+| `Ctrl` `+` / `-` / `0` / `Scroll` | Zoom in, zoom out, or toggle Fit / 100% in the popup editor |
 | `←` `↑` `→` `↓` | Nudge the frame by 1 pixel |
 | `Shift` + arrows | Nudge by 10 pixels |
 | `Alt` + arrows | Resize the frame |
@@ -175,6 +179,15 @@ They're the slower option, and here's why:
 
 No host permissions, no access to your browsing history, and no network
 requests. See [PRIVACY.md](PRIVACY.md).
+
+## What's new in 2.4
+
+- **3-button finish bar (Copy, Save, Pop out):** Pop out any dragged selection or Visible area capture (`Ctrl+O` / `⌘O`) into a floating editor popup window to keep on screen, zoom, mark up, copy, or save without saving to disk.
+- **Back and Forward frame navigation:** Clicking **Visible area** is no longer a one-way street. Step back to your previous drag frame or idle screen, and step forward again anytime.
+- **Zoomable and scrollable floating popup editor:** Long whole-page captures now open at **Fit Width** so text is readable right away, with smooth `-` / `%` / `+` / **Fit** zoom controls, `Ctrl+Scroll`, and `Ctrl+/-/0`.
+- **Zero-stall whole-page status:** Clicking **Whole page** lights up the toolbar badge immediately (`...` while preparing, tile count or `%` while capturing, `99%` while stitching) and opens the zoomable popup right away.
+- **Refined UI/UX and detailed depth icons:** Layered duotone icons across the pill and rail, dual-rim dusk glass, squash-and-stretch spring motion, morphing status text, and ring-to-check completion animations.
+- **Under the hood:** Fixed the clipboard 3s timeout race, skipped the always-failing unfocused clipboard API attempt in Chrome's offscreen document, and released stitched whole-page canvas memory right after handoff.
 
 ## What's new in 2.3
 
@@ -309,7 +322,7 @@ with a pure white page behind the glass.
 ./tools/test.sh
 ```
 
-That runs everything: about 475 unit checks and 218 checks in a real browser.
+That runs everything: 544 unit checks and 220 checks in a real browser.
 
 ```bash
 node tools/preview.mjs out/
@@ -396,8 +409,9 @@ On purpose, and not by much:
 
 ## Status
 
-Version 2.2, live on the
-[Chrome Web Store](https://chromewebstore.google.com/detail/nhakocapture/jappjdkoignhbjjlemegflaleoeebpln). Everything
+Version 2.4.0, live on the
+[Chrome Web Store](https://chromewebstore.google.com/detail/nhakocapture/jappjdkoignhbjjlemegflaleoeebpln)
+and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/nhakocapture). Everything
 described above works. The browser checks drive a real Chromium with real input,
 but they don't replace trying the extension in your own browser, so do that
 hands-on pass with the packaged zip before each release.

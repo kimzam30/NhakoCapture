@@ -150,13 +150,31 @@ function progressLabel(index, total) {
   return `${Math.round((index / total) * 100)}%`;
 }
 
-async function showProgress(tabId, index, total) {
+async function showProgress(tabId, index, total, phase) {
   if (failingTabs.has(tabId)) return;
+  if (phase === 'preparing') {
+    await paintBadge(tabId, {
+      text: '...',
+      color: BADGE.progress,
+      textColor: BADGE.progressText,
+      title: `${NAME}: preparing whole page`,
+    });
+    return;
+  }
+  if (phase === 'stitching') {
+    await paintBadge(tabId, {
+      text: '99%',
+      color: BADGE.progress,
+      textColor: BADGE.progressText,
+      title: `${NAME}: stitching whole page`,
+    });
+    return;
+  }
   await paintBadge(tabId, {
     text: progressLabel(index, total),
     color: BADGE.progress,
     textColor: BADGE.progressText,
-    title: `${NAME} — capturing the whole page, ${index} of ${total}`,
+    title: `${NAME}: capturing the whole page, ${index} of ${total}`,
   });
 }
 
@@ -197,7 +215,7 @@ async function reportFailure(tabId, short, detail) {
     text: '!',
     color: BADGE.error,
     textColor: BADGE.errorText,
-    title: `${NAME} — ${short}${detail ? `\n${detail}` : ''}`,
+    title: `${NAME}: ${short}${detail ? `\n${detail}` : ''}`,
   });
   setTimeout(() => {
     failingTabs.delete(tabId);
@@ -378,6 +396,29 @@ async function openFallback(dataUrl, tabId) {
   }
 }
 
+/* Pop-out from an in-page Drag or Visible area selection. Small crops fit
+ * directly in storage.session; large HiDPI captures use a blob URL just like
+ * whole-page captures so storage.session's 10MB quota is never tripped. */
+const SESSION_INLINE_LIMIT = 8 * 1024 * 1024;
+
+async function openPopoutEditor({ dataUrl, width, height }, tabId) {
+  if (!dataUrl) return { ok: false, error: 'no image to open' };
+  const size = width > 0 && height > 0
+    ? editorWindowSize(width, height)
+    : await fallbackWindowSize(dataUrl);
+
+  if (dataUrl.length <= SESSION_INLINE_LIMIT) {
+    try {
+      await openEditorWindow({ capturedImage: dataUrl }, size);
+      return { ok: true };
+    } catch (err) {
+      await reportFailure(tabId, 'couldn’t open the editing window', String(err));
+      return { ok: false, error: String(err) };
+    }
+  }
+  return openFullPageEditor({ dataUrl, width, height, capped: false }, tabId);
+}
+
 /* Full-page captures go through a blob URL instead.
  *
  * storage.session caps at 10MB, and a data URL pays a further 33% in base64
@@ -455,7 +496,7 @@ async function launch(tab) {
     const tooFast = /MAX_CAPTURE|per second|rate/i.test(String(err));
     await reportFailure(
       tab.id,
-      tooFast ? 'pressed too quickly — try again' : 'can’t capture this page',
+      tooFast ? 'pressed too quickly, try again' : 'can’t capture this page',
       tooFast ? '' : 'The browser keeps its own pages and its add-on store off-limits to extensions.'
     );
     console.warn('[NhakoCapture] capture refused:', err);
@@ -485,7 +526,7 @@ async function launch(tab) {
   try {
     cssText = await overlayStyles();
   } catch (err) {
-    await reportFailure(tab.id, 'couldn’t load its own styles — try reloading the extension', String(err));
+    await reportFailure(tab.id, 'couldn’t load its own styles, try reloading the extension', String(err));
     return;
   }
 
@@ -801,6 +842,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       );
       return true;
 
+    case 'nc:popout':
+      openPopoutEditor(msg, sender.tab?.id).then(sendResponse, (err) =>
+        sendResponse({ ok: false, error: String(err) })
+      );
+      return true;
+
     case 'nc:full-page-done':
       openFullPageEditor(msg, sender.tab?.id).then(sendResponse, (err) =>
         sendResponse({ ok: false, error: String(err) })
@@ -820,7 +867,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
        * gone, is not worth an error path. */
       (msg.done
         ? clearProgress(sender.tab?.id)
-        : showProgress(sender.tab?.id, msg.index, msg.total)
+        : showProgress(sender.tab?.id, msg.index, msg.total, msg.phase)
       ).catch(() => {});
       sendResponse({ ok: true });
       return false;

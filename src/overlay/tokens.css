@@ -94,10 +94,11 @@
   --nc-text-disabled:   #b4aab9;
 
   /* --- Borders ----------------------------------------------------------- */
-  --nc-border:          rgba(255, 255, 255, 0.10);
-  --nc-border-strong:   rgba(255, 255, 255, 0.16);
-  /* The top edge of every glass panel catches a little light. */
-  --nc-edge-light:      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --nc-border:          rgba(255, 255, 255, 0.12);
+  --nc-border-strong:   rgba(255, 255, 255, 0.18);
+  /* Dual-rim specular highlight so dark glass panels read with crisp depth. */
+  --nc-edge-light:      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                        inset 0 -1px 0 rgba(0, 0, 0, 0.24);
 
   /* --- Status ------------------------------------------------------------ */
   --nc-warning:         #ffd166;  /* NhakoSearch gold                        */
@@ -198,11 +199,11 @@
   --nc-radius-pill: 999px;
 
   --nc-shadow-toolbar: var(--nc-edge-light),
-                       0 0 0 0.5px rgba(0, 0, 0, 0.6),
-                       0 2px 6px rgba(0, 0, 0, 0.28),
-                       0 18px 44px -10px rgba(0, 0, 0, 0.55);
-  --nc-shadow-popover: 0 0 0 0.5px rgba(0, 0, 0, 0.5),
-                       0 14px 36px rgba(0, 0, 0, 0.5);
+                       0 0 0 0.5px rgba(0, 0, 0, 0.68),
+                       0 4px 12px rgba(0, 0, 0, 0.34),
+                       0 20px 46px -10px rgba(0, 0, 0, 0.62);
+  --nc-shadow-popover: 0 0 0 0.5px rgba(0, 0, 0, 0.55),
+                       0 14px 36px rgba(0, 0, 0, 0.52);
   /* Two-stop ring so focus is visible against both the toolbar and the page */
   --nc-shadow-focus:   0 0 0 2px var(--nc-surface),
                        0 0 0 4px var(--nc-accent-bright);
@@ -211,15 +212,14 @@
   /* Fast where you are waiting, springy where something arrives. Nothing on
      the path between you and your screenshot is ever slowed down to animate. */
   --nc-duration-instant: 60ms;
-  --nc-duration-fast:    120ms;
-  --nc-duration-normal:  200ms;
-  --nc-duration-enter:   420ms;
+  --nc-duration-fast:    140ms;
+  --nc-duration-normal:  220ms;
+  --nc-duration-enter:   400ms;
 
-  --nc-ease:        cubic-bezier(0.4, 0, 0.2, 1);
+  --nc-ease:        cubic-bezier(0.2, 0.8, 0.2, 1);
   --nc-ease-out:    cubic-bezier(0.16, 1, 0.3, 1);   /* expo out: glides in   */
-  /* A spring that settles with one soft overshoot -- the feel of a macOS
-     panel arriving. Not a bounce: it moves ~3% past and back once. */
-  --nc-ease-spring: cubic-bezier(0.32, 1.28, 0.54, 1);
+  /* Calibrated squash-and-stretch spring for tactile HUD arrival. */
+  --nc-ease-spring: cubic-bezier(0.22, 1.24, 0.36, 1);
 
   /* --- Layering ---------------------------------------------------------- */
   /* The host takes max z-index; everything else layers inside the shadow root,

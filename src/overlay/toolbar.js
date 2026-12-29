@@ -16,32 +16,34 @@
   /* Inline SVG with currentColor, the one reusable idea carried over from v1.
    * No icon dependency, no web-accessible asset, no network. */
   const ICON = {
-    /* Corner brackets: "the frame you can see". Carried over unchanged from the
-     * button this one renames -- the label was wrong, the icon never was, and
-     * principle 2 says muscle memory wins where we could differ but shouldn't. */
-    visiblePage: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
-    /* The SAME frame's top corners, a rule across where the fold is, and an
-     * arrow through it. Sharing the bracket motif is the point: below 640px the
-     * labels vanish and these two sit adjacent with nothing else to tell them
-     * apart, so they must read as siblings differing in one thing -- extent --
-     * which is exactly what they are. The rule is the fold; the arrow is the
-     * part you would otherwise never capture.
-     *
-     * Chosen against nine alternatives rendered side by side at 20px and 56px:
-     *   - a wide rect with a centred stem (the obvious first draft) reads
-     *     unmistakably as a monitor on a stand, at both sizes;
-     *   - a tall page outline is indistinguishable from the PDF icon two slots
-     *     along;
-     *   - top brackets over a centred double chevron, with no rule, acquires a
-     *     face at small sizes, and a face is not subordinate to the page it
-     *     sits over.
-     * The horizontal rule is what removes that last reading: it imposes an
-     * axis where the pareidolia wanted symmetry. The arrow's stem is longer
-     * than it looks like it needs to be, because at 20px a short one merges
-     * into its own head and the whole mark turns into a blob. */
-    fullPage: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M3 11h18"/><path d="M12 14v6"/><path d="m9 17 3 3 3-3"/>',
-    pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/>',
+    /* Corner brackets with layered inner frame for optical depth. */
+    visiblePage:
+      '<rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" fill-opacity="0.16" stroke="none"/>' +
+      '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>' +
+      '<path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>' +
+      '<rect x="8.5" y="8.5" width="7" height="7" rx="1.2" stroke-opacity="0.65" stroke-width="1.3"/>',
+    /* Same top corner brackets, tinted viewport plate, fold rule, and arrow. */
+    fullPage:
+      '<rect x="4" y="3.5" width="16" height="7.5" rx="2" fill="currentColor" fill-opacity="0.16" stroke="none"/>' +
+      '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>' +
+      '<path d="M3 11h18"/><path d="M12 14v6"/><path d="m9 17 3 3 3-3"/>',
+    pdf:
+      '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="currentColor" fill-opacity="0.16"/>' +
+      '<path d="M14 2v6h6"/><path d="M8.5 13.5h7" stroke-width="1.5" stroke-opacity="0.85"/>' +
+      '<path d="M8.5 17h4.5" stroke-width="1.5" stroke-opacity="0.7"/>',
     close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    back:
+      '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.14" stroke="none"/>' +
+      '<path d="m14 8-4 4 4 4"/>',
+    forward:
+      '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.14" stroke="none"/>' +
+      '<path d="m10 8 4 4-4 4"/>',
+    zoomOut:
+      '<circle cx="11" cy="11" r="7" fill="currentColor" fill-opacity="0.16"/>' +
+      '<path d="m16.2 16.2 4.3 4.3"/><path d="M8 11h6"/>',
+    zoomIn:
+      '<circle cx="11" cy="11" r="7" fill="currentColor" fill-opacity="0.16"/>' +
+      '<path d="m16.2 16.2 4.3 4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
   };
 
   /* The NhakoCapture mascot -- the purple pixel camera from the store icon --
@@ -134,6 +136,38 @@
     mark.appendChild(NC.svg(MASCOT));
     pill.appendChild(mark);
 
+    /* Optional Back / Forward frame history controls. Hidden until history
+     * exists so the idle pill stays clean and narrow viewports never crowd. */
+    let navGroup = null;
+    let backBtn = null;
+    let fwdBtn = null;
+    if (typeof actions.back === 'function' && typeof actions.forward === 'function') {
+      navGroup = document.createElement('div');
+      navGroup.className = 'nc-nav';
+      navGroup.hidden = true;
+
+      const makeNav = (iconName, label, onClick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'nc-nav-btn';
+        b.appendChild(NC.svg(icon(iconName)));
+        b.setAttribute('aria-label', label);
+        b.title = label;
+        b.disabled = true;
+        b.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onClick();
+        });
+        return b;
+      };
+
+      backBtn = makeNav('back', 'Back to previous frame', () => actions.back());
+      fwdBtn = makeNav('forward', 'Forward to next frame', () => actions.forward());
+      navGroup.append(backBtn, fwdBtn);
+      pill.appendChild(navGroup);
+    }
+
     const notice = document.createElement('span');
     notice.className = 'nc-notice';
     notice.setAttribute('role', 'status');
@@ -200,6 +234,54 @@
       pill.appendChild(divider);
     }
 
+    /* Optional zoom controls for the floating popup editor. */
+    let zoomOutBtn = null;
+    let zoomInBtn = null;
+    let zoomReadout = null;
+    let zoomFitBtn = null;
+    if (actions.zoom) {
+      const zGroup = document.createElement('div');
+      zGroup.className = 'nc-zoom';
+
+      const makeZ = (iconName, label, onClick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'nc-nav-btn';
+        b.appendChild(NC.svg(icon(iconName)));
+        b.setAttribute('aria-label', label);
+        b.title = label;
+        b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(); });
+        return b;
+      };
+
+      zoomOutBtn = makeZ('zoomOut', 'Zoom out (Ctrl+-)', () => actions.zoom.out());
+
+      zoomReadout = document.createElement('button');
+      zoomReadout.type = 'button';
+      zoomReadout.className = 'nc-btn nc-zoom-readout';
+      zoomReadout.textContent = '100%';
+      zoomReadout.setAttribute('aria-label', 'Toggle 100% or Fit zoom');
+      zoomReadout.title = 'Toggle 100% / Fit (Ctrl+0)';
+      zoomReadout.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); actions.zoom.reset(); });
+
+      zoomInBtn = makeZ('zoomIn', 'Zoom in (Ctrl++)', () => actions.zoom.in());
+
+      zoomFitBtn = document.createElement('button');
+      zoomFitBtn.type = 'button';
+      zoomFitBtn.className = 'nc-btn nc-zoom-fit';
+      zoomFitBtn.textContent = 'Fit';
+      zoomFitBtn.setAttribute('aria-label', 'Fit capture to window');
+      zoomFitBtn.title = 'Toggle Fit Width / Fit Page';
+      zoomFitBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); actions.zoom.toggleFit(); });
+
+      zGroup.append(zoomOutBtn, zoomReadout, zoomInBtn, zoomFitBtn);
+      pill.appendChild(zGroup);
+
+      const zDiv = document.createElement('div');
+      zDiv.className = 'nc-divider';
+      pill.appendChild(zDiv);
+    }
+
     pill.appendChild(button({
       iconName: 'close',
       variant: 'icon',
@@ -217,13 +299,19 @@
     layer.appendChild(pill);
 
     return {
-      /* `tone` colours the moment: 'success' draws a tick before the text,
-       * 'error' warms it. Any plain hint afterwards clears it. */
+      /* `tone` colours the moment: 'success' morphs the ring into a pink tick,
+       * 'busy' spins the ring, 'error' warms it. Text morphs smoothly on change. */
       setHint(text, tone) {
         baseHint = text;
+        const changed = hint.textContent !== text;
         hint.textContent = text;
         if (tone) hint.dataset.tone = tone;
         else delete hint.dataset.tone;
+        if (changed && hint.classList) {
+          hint.classList.remove('is-morphing');
+          void hint.offsetWidth;
+          hint.classList.add('is-morphing');
+        }
       },
       /* Separate from setHint on purpose. The hint is also the status channel
        * -- "Copying…", "Saved", the degraded-clipboard note -- so a notice put
@@ -234,6 +322,28 @@
         notice.textContent = text ?? '';
         notice.title = text ?? '';
         notice.hidden = !text;
+      },
+      syncNav(canBack, canForward) {
+        if (!navGroup) return;
+        backBtn.disabled = !canBack;
+        fwdBtn.disabled = !canForward;
+        navGroup.hidden = !canBack && !canForward;
+      },
+      syncZoom(percent, { canIn = true, canOut = true, fitLabel = 'Fit' } = {}) {
+        if (!zoomReadout) return;
+        const text = `${Math.round(percent)}%`;
+        if (zoomReadout.textContent !== text) {
+          zoomReadout.textContent = text;
+          zoomReadout.classList.remove('is-morphing');
+          void zoomReadout.offsetWidth;
+          zoomReadout.classList.add('is-morphing');
+        }
+        zoomInBtn.disabled = !canIn;
+        zoomOutBtn.disabled = !canOut;
+        zoomFitBtn.textContent = fitLabel;
+      },
+      setPinned(pinned) {
+        pill.classList.toggle('is-pinned', Boolean(pinned));
       },
       /* Bottom edge in viewport CSS px, so the rail can keep clear of it. */
       bottom() { return pill.getBoundingClientRect().bottom + 8; },

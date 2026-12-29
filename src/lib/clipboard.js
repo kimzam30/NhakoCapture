@@ -39,16 +39,30 @@
    * large frame, and Chromium then refuses the write. */
   async function writePng(canvas) {
     if (!supported()) return false;
+    let timedOut = false;
     const blob = new Promise((resolve, reject) => {
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encode failed'))), 'image/png');
+      canvas.toBlob((b) => {
+        if (timedOut) { reject(new Error('clipboard write timed out')); return; }
+        if (b) resolve(b);
+        else reject(new Error('PNG encode failed'));
+      }, 'image/png');
     });
     let timer;
+    const writePromise = navigator.clipboard
+      .write([new ClipboardItem({ 'image/png': blob })])
+      .then(() => !timedOut);
+    /* Prevent an unhandled rejection if the timeout wins first and the write
+     * rejects afterwards. */
+    writePromise.catch(() => {});
     try {
       return await Promise.race([
-        navigator.clipboard
-          .write([new ClipboardItem({ 'image/png': blob })])
-          .then(() => true),
-        new Promise((resolve) => { timer = setTimeout(() => resolve(false), WRITE_TIMEOUT); }),
+        writePromise,
+        new Promise((resolve) => {
+          timer = setTimeout(() => {
+            timedOut = true;
+            resolve(false);
+          }, WRITE_TIMEOUT);
+        }),
       ]);
     } catch (err) {
       console.info('[NhakoCapture] direct clipboard write refused, using the fallback:', err);
